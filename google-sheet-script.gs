@@ -12,8 +12,8 @@
 var SITE = 'https://anew-story-begins.github.io/Anew-story-begins/';
 // Wedding WhatsApp group (guests who turn on Updates & Reminders are invited to join it)
 var GROUP = 'https://chat.whatsapp.com/Bxaf5dKSHY02HZL1HQibKn';
-var HEAD = ['Name', 'WhatsApp', 'Ladies', 'Gents', 'Children', 'Code', 'Invite link', 'Send invite', 'Answer', 'Answered on', 'Note', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total', 'Send reminder', 'Invite sent?', 'Reminder sent?', 'Wants updates', 'Wants reminder', 'Send update'];
-var C = { name: 1, phone: 2, ladies: 3, gents: 4, children: 5, code: 6, link: 7, send: 8, answer: 9, at: 10, note: 11, cl: 12, cg: 13, cc: 14, ct: 15, rem: 16, isent: 17, rsent: 18, wup: 19, wrem: 20, upd: 21 };
+var HEAD = ['Name', 'WhatsApp', 'Ladies', 'Gents', 'Children', 'Code', 'Invite link', 'Send invite', 'Answer', 'Answered on', 'Note', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total', 'Send reminder', 'Invite sent?', 'Reminder sent?', 'Wants updates', 'Wants reminder', 'Send update', 'Zafaf invited', 'Barne invited', 'Barne Ladies', 'Barne Gents', 'Barne Children', 'Barne Answer', 'Barne answered on', 'Barne coming: Ladies', 'Barne coming: Gents', 'Barne coming: Children', 'Barne coming: Total'];
+var C = { name: 1, phone: 2, ladies: 3, gents: 4, children: 5, code: 6, link: 7, send: 8, answer: 9, at: 10, note: 11, cl: 12, cg: 13, cc: 14, ct: 15, rem: 16, isent: 17, rsent: 18, wup: 19, wrem: 20, upd: 21, zinv: 22, binv: 23, bl: 24, bg: 25, bc: 26, bans: 27, bat: 28, bcl: 29, bcg: 30, bcc: 31, bct: 32 };
 // Reminder wording (change when the real date / venue is known)
 var WHEN = 'Tuesday, 10 November 2026 at 4:45 PM (Kenya time)';
 var VENUE = '';
@@ -21,7 +21,7 @@ var ANSWERS = { yes: 'Joyfully accepts', maybe: 'Maybe', no: 'Regretfully declin
 
 // Run this once from the editor (choose "setup", press Run). It creates the Guests tab.
 function setup() {
-  guests(); summary(); try { showSendLink(); } catch (e) {}
+  guests(); summary(); functionsTab(); try { showSendLink(); } catch (e) {}
   SpreadsheetApp.getActive().toast('Guests tab is ready.', 'Wedding');
 }
 
@@ -29,6 +29,28 @@ function setup() {
 function onOpen() {
   try { SpreadsheetApp.getUi().createMenu('Wedding').addItem('Make invite links', 'makeLinks').addItem('Send invites one by one ➜', 'sendSidebar').addItem('Get my phone sending page link', 'showSendLink').addItem('Make reminder links (yes and maybe)', 'makeReminders').addItem('Send an event update…', 'makeUpdates').addToUi(); } catch (err) {}
 }
+
+// "Functions" tab: one row per function. Barne details are only ever sent to guests invited to Barne.
+function functionsTab() {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Functions');
+  if (!sh) {
+    sh = ss.insertSheet('Functions');
+    sh.getRange(1, 1, 3, 6).setValues([['Function', 'Date (YYYY-MM-DD)', 'Time (HH:MM, 24h)', 'Venue', 'Address', 'Map link'],
+      ['Zafaf', '', '', '', '', ''], ['Barne', '', '', '', '', '']]);
+    sh.getRange(1, 1, 1, 6).setFontWeight('bold').setBackground('#f4e7cd'); sh.setFrozenRows(1);
+    sh.getRange('B:C').setNumberFormat('@'); sh.setColumnWidth(4, 220); sh.setColumnWidth(5, 280); sh.setColumnWidth(6, 260);
+  }
+  return sh;
+}
+function fnDetails(name) {
+  var sh = functionsTab(), last = sh.getLastRow(); if (last < 2) return null;
+  var rows = sh.getRange(2, 1, last - 1, 6).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]).trim().toLowerCase() === name)
+    return { date: clean(rows[i][1], 20), time: clean(rows[i][2], 10), venue: clean(rows[i][3], 120), address: clean(rows[i][4], 200), map: /^https:\/\//.test(rows[i][5]) ? String(rows[i][5]).slice(0, 500) : '' };
+  return null;
+}
+function yes(v) { return /^(y|yes|true|1)$/i.test(String(v).trim()); }
+function zafafInvited(r) { var v = String(r[C.zinv - 1]).trim(); return v === '' || yes(v); }   // blank = invited (as before)
 
 function guests() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Guests');
@@ -303,13 +325,29 @@ function doGet(e) {
   if (p.action === 'guest') {
     if (!row) return reply({ ok: false });
     var r = sh.getRange(row, 1, 1, HEAD.length).getValues()[0];
-    return reply({ ok: true, name: String(r[0]), ladies: +r[2] || 0, gents: +r[3] || 0, children: +r[4] || 0,
-      answer: String(r[C.answer - 1] || '') });
+    var out = { ok: true, name: String(r[0]), zafaf: zafafInvited(r) };
+    if (out.zafaf) { out.ladies = +r[2] || 0; out.gents = +r[3] || 0; out.children = +r[4] || 0; out.answer = String(r[C.answer - 1] || ''); }
+    if (yes(r[C.binv - 1])) {
+      var d = fnDetails('barne') || {};
+      out.barne = { ladies: +r[C.bl - 1] || 0, gents: +r[C.bg - 1] || 0, children: +r[C.bc - 1] || 0, answer: String(r[C.bans - 1] || ''),
+        date: d.date || '', time: d.time || '', venue: d.venue || '', address: d.address || '', map: d.map || '' };
+    }
+    return reply(out);
   }
   if (p.action === 'send') return p.k && p.k === sendKey() ? sendPage(p.k) : ContentService.createTextOutput('Not allowed');
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     summary();
+    if (p.action === 'rsvp_open' && p.fn === 'barne') {        // Barne answers: only for guests invited to Barne
+      var ab = ANSWERS[p.answer]; if (!ab || !row) return reply({ ok: false });
+      var rr = sh.getRange(row, 1, 1, HEAD.length).getValues()[0]; if (!yes(rr[C.binv - 1])) return reply({ ok: false });
+      var nb = function (v) { return Math.max(0, Math.min(20, parseInt(v, 10) || 0)); };
+      var bl = Math.min(nb(p.ladies), +rr[C.bl - 1] || 0), bg = Math.min(nb(p.gents), +rr[C.bg - 1] || 0), bc = Math.min(nb(p.children), +rr[C.bc - 1] || 0);
+      if (p.answer === 'no') { bl = bg = bc = 0; }
+      sh.getRange(row, C.bans, 1, 2).setValues([[ab, new Date()]]);
+      sh.getRange(row, C.bcl, 1, 4).setValues([[bl, bg, bc, bl + bg + bc]]);
+      return reply({ ok: true });
+    }
     if (p.action === 'rsvp_open') {
       var a = ANSWERS[p.answer], nm = clean(p.name, 80);
       if (!a) return reply({ ok: false });
