@@ -12,8 +12,8 @@
 var SITE = 'https://anew-story-begins.github.io/Anew-story-begins/';
 // Wedding WhatsApp group (guests who turn on Updates & Reminders are invited to join it)
 var GROUP = 'https://chat.whatsapp.com/Bxaf5dKSHY02HZL1HQibKn';
-var HEAD = ['Name', 'WhatsApp', 'Ladies', 'Gents', 'Children', 'Code', 'Invite link', 'Send invite', 'Answer', 'Answered on', 'Note', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total', 'Send reminder', 'Invite sent?', 'Reminder sent?', 'Wants updates', 'Wants reminder', 'Send update', 'Zafaf invited', 'Barne invited', 'Barne Ladies', 'Barne Gents', 'Barne Children', 'Barne Answer', 'Barne answered on', 'Barne coming: Ladies', 'Barne coming: Gents', 'Barne coming: Children', 'Barne coming: Total'];
-var C = { name: 1, phone: 2, ladies: 3, gents: 4, children: 5, code: 6, link: 7, send: 8, answer: 9, at: 10, note: 11, cl: 12, cg: 13, cc: 14, ct: 15, rem: 16, isent: 17, rsent: 18, wup: 19, wrem: 20, upd: 21, zinv: 22, binv: 23, bl: 24, bg: 25, bc: 26, bans: 27, bat: 28, bcl: 29, bcg: 30, bcc: 31, bct: 32 };
+var HEAD = ['Name', 'WhatsApp', 'Ladies', 'Gents', 'Children', 'Code', 'Invite link', 'Send invite', 'Answer', 'Answered on', 'Note', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total', 'Send reminder', 'Invite sent?', 'Reminder sent?', 'Wants updates', 'Wants reminder', 'Send update', 'Zafaf invited', 'Barne invited', 'Barne Ladies', 'Barne Gents', 'Barne Children', 'Barne Answer', 'Barne answered on', 'Barne coming: Ladies', 'Barne coming: Gents', 'Barne coming: Children', 'Barne coming: Total', 'Mehndi invited', 'Mehndi Ladies', 'Mehndi Gents', 'Mehndi Children', 'Mehndi Answer', 'Mehndi answered on', 'Mehndi coming: Ladies', 'Mehndi coming: Gents', 'Mehndi coming: Children', 'Mehndi coming: Total'];
+var C = { name: 1, phone: 2, ladies: 3, gents: 4, children: 5, code: 6, link: 7, send: 8, answer: 9, at: 10, note: 11, cl: 12, cg: 13, cc: 14, ct: 15, rem: 16, isent: 17, rsent: 18, wup: 19, wrem: 20, upd: 21, zinv: 22, binv: 23, bl: 24, bg: 25, bc: 26, bans: 27, bat: 28, bcl: 29, bcg: 30, bcc: 31, bct: 32, minv: 33, ml: 34, mg: 35, mc: 36, mans: 37, mat: 38, mcl: 39, mcg: 40, mcc: 41, mct: 42 };
 // Reminder wording (change when the real date / venue is known)
 var WHEN = 'Tuesday, 10 November 2026 at 4:45 PM (Kenya time)';
 var VENUE = '';
@@ -30,7 +30,7 @@ function onOpen() {
   try { SpreadsheetApp.getUi().createMenu('Wedding').addItem('Make invite links', 'makeLinks').addItem('Send invites one by one ➜', 'sendSidebar').addItem('Get my phone sending page link', 'showSendLink').addItem('Make reminder links (yes and maybe)', 'makeReminders').addItem('Send an event update…', 'makeUpdates').addToUi(); } catch (err) {}
 }
 
-// "Functions" tab: one row per function. Barne details are only ever sent to guests invited to Barne.
+// "Functions" tab: one row per function. Barne and Mehndi details are only ever sent to guests invited to that function.
 function functionsTab() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Functions');
   if (!sh) {
@@ -40,6 +40,8 @@ function functionsTab() {
     sh.getRange(1, 1, 1, 6).setFontWeight('bold').setBackground('#f4e7cd'); sh.setFrozenRows(1);
     sh.getRange('B:C').setNumberFormat('@'); sh.setColumnWidth(4, 220); sh.setColumnWidth(5, 280); sh.setColumnWidth(6, 260);
   }
+  var names = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 1).getValues().map(function (r) { return String(r[0]).trim().toLowerCase(); });
+  if (names.indexOf('mehndi') < 0) sh.appendRow(['Mehndi', '', '', '', '', '']);
   return sh;
 }
 function fnDetails(name) {
@@ -332,12 +334,27 @@ function doGet(e) {
       out.barne = { ladies: +r[C.bl - 1] || 0, gents: +r[C.bg - 1] || 0, children: +r[C.bc - 1] || 0, answer: String(r[C.bans - 1] || ''),
         date: d.date || '', time: d.time || '', venue: d.venue || '', address: d.address || '', map: d.map || '' };
     }
+    if (yes(r[C.minv - 1])) {                                   // Mehndi details: only for guests invited to the Mehndi
+      var m = fnDetails('mehndi') || {};
+      out.mehndi = { ladies: +r[C.ml - 1] || 0, gents: +r[C.mg - 1] || 0, children: +r[C.mc - 1] || 0, answer: String(r[C.mans - 1] || ''),
+        date: m.date || '', time: m.time || '', venue: m.venue || '', address: m.address || '', map: m.map || '' };
+    }
     return reply(out);
   }
   if (p.action === 'send') return p.k && p.k === sendKey() ? sendPage(p.k) : ContentService.createTextOutput('Not allowed');
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     summary();
+    if (p.action === 'rsvp_open' && p.fn === 'mehndi') {       // Mehndi answers: only for guests invited to the Mehndi
+      var am = ANSWERS[p.answer]; if (!am || !row) return reply({ ok: false });
+      var rm = sh.getRange(row, 1, 1, HEAD.length).getValues()[0]; if (!yes(rm[C.minv - 1])) return reply({ ok: false });
+      var nm2 = function (v) { return Math.max(0, Math.min(20, parseInt(v, 10) || 0)); };
+      var ml = Math.min(nm2(p.ladies), +rm[C.ml - 1] || 0), mg = Math.min(nm2(p.gents), +rm[C.mg - 1] || 0), mc = Math.min(nm2(p.children), +rm[C.mc - 1] || 0);
+      if (p.answer === 'no') { ml = mg = mc = 0; }
+      sh.getRange(row, C.mans, 1, 2).setValues([[am, new Date()]]);
+      sh.getRange(row, C.mcl, 1, 4).setValues([[ml, mg, mc, ml + mg + mc]]);
+      return reply({ ok: true });
+    }
     if (p.action === 'rsvp_open' && p.fn === 'barne') {        // Barne answers: only for guests invited to Barne
       var ab = ANSWERS[p.answer]; if (!ab || !row) return reply({ ok: false });
       var rr = sh.getRange(row, 1, 1, HEAD.length).getValues()[0]; if (!yes(rr[C.binv - 1])) return reply({ ok: false });
