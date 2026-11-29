@@ -12,8 +12,11 @@
 var SITE = 'https://anew-story-begins.github.io/Anew-story-begins/';
 // Wedding WhatsApp group (guests who turn on Updates & Reminders are invited to join it)
 var GROUP = 'https://chat.whatsapp.com/Bxaf5dKSHY02HZL1HQibKn';
-var HEAD = ['Name', 'WhatsApp', 'Ladies', 'Gents', 'Children', 'Code', 'Invite link', 'Send invite', 'Answer', 'Answered on', 'Note', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total', 'Send reminder', 'Invite sent?', 'Reminder sent?', 'Wants updates', 'Wants reminder', 'Send update', 'Zafaf invited', 'Barne invited', 'Barne Ladies', 'Barne Gents', 'Barne Children', 'Barne Answer', 'Barne answered on', 'Barne coming: Ladies', 'Barne coming: Gents', 'Barne coming: Children', 'Barne coming: Total', 'Mehndi invited', 'Mehndi Ladies', 'Mehndi Gents', 'Mehndi Children', 'Mehndi Answer', 'Mehndi answered on', 'Mehndi coming: Ladies', 'Mehndi coming: Gents', 'Mehndi coming: Children', 'Mehndi coming: Total'];
-var C = { name: 1, phone: 2, ladies: 3, gents: 4, children: 5, code: 6, link: 7, send: 8, answer: 9, at: 10, note: 11, cl: 12, cg: 13, cc: 14, ct: 15, rem: 16, isent: 17, rsent: 18, wup: 19, wrem: 20, upd: 21, zinv: 22, binv: 23, bl: 24, bg: 25, bc: 26, bans: 27, bat: 28, bcl: 29, bcg: 30, bcc: 31, bct: 32, minv: 33, ml: 34, mg: 35, mc: 36, mans: 37, mat: 38, mcl: 39, mcg: 40, mcc: 41, mct: 42 };
+var HEAD = ['Name', 'WhatsApp', 'Ladies', 'Gents', 'Children', 'Code', 'Invite link', 'Send invite', 'Answer', 'Answered on', 'Note', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total', 'Send reminder', 'Invite sent?', 'Reminder sent?', 'Wants updates', 'Wants reminder', 'Send update', 'Zafaf', 'Barne', 'Mehndi'];
+var C = { name: 1, phone: 2, ladies: 3, gents: 4, children: 5, code: 6, link: 7, send: 8, answer: 9, at: 10, note: 11, cl: 12, cg: 13, cc: 14, ct: 15, rem: 16, isent: 17, rsent: 18, wup: 19, wrem: 20, upd: 21, zinv: 22, binv: 23, minv: 24 };
+// Barne and Mehndi each have their own tab with their own numbers and answers
+var FN_HEAD = ['Name', 'Code', 'Ladies', 'Gents', 'Children', 'Answer', 'Answered on', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total'];
+var F = { name: 1, code: 2, l: 3, g: 4, c: 5, ans: 6, at: 7, cl: 8, cg: 9, cc: 10, ct: 11 };
 // Reminder wording (change when the real date / venue is known)
 var WHEN = 'Tuesday, 10 November 2026 at 4:45 PM (Kenya time)';
 var VENUE = '';
@@ -21,7 +24,7 @@ var ANSWERS = { yes: 'Joyfully accepts', maybe: 'Maybe', no: 'Regretfully declin
 
 // Run this once from the editor (choose "setup", press Run). It creates the Guests tab.
 function setup() {
-  guests(); summary(); functionsTab(); try { showSendLink(); } catch (e) {}
+  guests(); summary(); functionsTab(); syncFns(); try { showSendLink(); } catch (e) {}
   SpreadsheetApp.getActive().toast('Guests tab is ready.', 'Wedding');
 }
 
@@ -30,7 +33,7 @@ function onOpen() {
   try { SpreadsheetApp.getUi().createMenu('Wedding').addItem('Make invite links', 'makeLinks').addItem('Send invites one by one ➜', 'sendSidebar').addItem('Get my phone sending page link', 'showSendLink').addItem('Make reminder links (yes and maybe)', 'makeReminders').addItem('Send an event update…', 'makeUpdates').addToUi(); } catch (err) {}
 }
 
-// "Functions" tab: one row per function. Barne and Mehndi details are only ever sent to guests invited to that function.
+// "Functions" tab: one row per function (date, time, venue). Barne and Mehndi details are only ever sent to guests ticked for that function.
 function functionsTab() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Functions');
   if (!sh) {
@@ -51,8 +54,47 @@ function fnDetails(name) {
     return { date: clean(rows[i][1], 20), time: clean(rows[i][2], 10), venue: clean(rows[i][3], 120), address: clean(rows[i][4], 200), map: /^https:\/\//.test(rows[i][5]) ? String(rows[i][5]).slice(0, 500) : '' };
   return null;
 }
-function yes(v) { return /^(y|yes|true|1)$/i.test(String(v).trim()); }
-function zafafInvited(r) { var v = String(r[C.zinv - 1]).trim(); return v === '' || yes(v); }   // blank = invited (as before)
+function yes(v) { return v === true || /^(y|yes|true|1|✓|✔)$/i.test(String(v).trim()); }
+function zafafInvited(r) { return yes(r[C.zinv - 1]); }
+
+// Tabs "Barne" and "Mehndi": every guest ticked for that function gets a row (matched by Code) to fill in their numbers.
+function fnTab(name) {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, FN_HEAD.length).setValues([FN_HEAD]).setFontWeight('bold').setBackground(name === 'Barne' ? '#dfe8f6' : '#f4e7cd');
+    sh.setFrozenRows(1); sh.setColumnWidth(1, 200);
+  }
+  return sh;
+}
+function fnRowOf(tab, code) {
+  var last = tab.getLastRow(); if (last < 2 || !code) return 0;
+  var codes = tab.getRange(2, F.code, last - 1, 1).getValues();
+  for (var i = 0; i < codes.length; i++) if (String(codes[i][0]) === String(code)) return i + 2;
+  return 0;
+}
+function syncFns() {
+  var sh = guests(), last = sh.getLastRow(); if (last < 2) return;
+  var rows = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
+  [['Barne', C.binv], ['Mehndi', C.minv]].forEach(function (f) {
+    var tab = fnTab(f[0]);
+    rows.forEach(function (r) {
+      var name = String(r[C.name - 1]).trim(), code = r[C.code - 1];
+      if (!name || !code || !yes(r[f[1] - 1])) return;
+      var at = fnRowOf(tab, code);
+      if (at) tab.getRange(at, F.name).setValue(name);
+      else tab.appendRow([name, code, 0, 0, 0, '', '', '', '', '', '']);
+    });
+  });
+}
+// ticking Barne or Mehndi adds the guest to that tab straight away
+function onEdit(e) {
+  try {
+    var r = e && e.range; if (!r || r.getSheet().getName() !== 'Guests') return;
+    if (r.getColumn() <= C.minv && r.getLastColumn() >= C.zinv) { if (r.getRow() > 1) { makeLinksQuiet(); syncFns(); } }
+  } catch (err) {}
+}
+function makeLinksQuiet() { var sh = guests(), last = sh.getLastRow(); if (last < 2) return; var rows = sh.getRange(2, C.name, last - 1, C.code).getValues(); if (rows.some(function (r) { return String(r[0]).trim() && !r[C.code - 1]; })) makeLinks(); }
 
 function guests() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Guests');
@@ -64,7 +106,16 @@ function guests() {
     sh.setColumnWidth(1, 200); sh.setColumnWidth(7, 260); sh.setColumnWidth(8, 120); sh.setColumnWidth(11, 260);
   }
   // add any new headings to an existing sheet
-  if (sh.getLastColumn() < HEAD.length) sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#f4e7cd');
+  var had = sh.getLastColumn();
+  if (had < HEAD.length) {
+    sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#f4e7cd');
+    var n = Math.max(sh.getLastRow(), 300);
+    sh.getRange(2, C.zinv, n - 1, 3).insertCheckboxes();
+    if (had < C.zinv) {                       // first time: guests already in the list keep their Zafaf invitation
+      var last = sh.getLastRow();
+      if (last >= 2) { var nm = sh.getRange(2, 1, last - 1, 1).getValues(); sh.getRange(2, C.zinv, last - 1, 1).setValues(nm.map(function (r) { return [!!String(r[0]).trim()]; })); }
+    }
+  }
   return sh;
 }
 
@@ -94,13 +145,14 @@ function makeLinks() {
     var msg = inviteMsg(r, link);
     var row = i + 2;
     sh.getRange(row, C.isent, 1, 2).insertCheckboxes();   // tick these after you send
+    if (sh.getRange(row, C.zinv).getDataValidation() === null) sh.getRange(row, C.zinv, 1, 3).insertCheckboxes();
     sh.getRange(row, C.code).setValue(code);
     sh.getRange(row, C.link).setValue(link);
     if (phone.length >= 8) sh.getRange(row, C.send).setFormula('=HYPERLINK("https://wa.me/' + phone + '?text=' + encodeURIComponent(msg) + '","Send ➜")');
     else sh.getRange(row, C.send).setValue('Add WhatsApp number');
     made++;
   });
-  summary();
+  summary(); syncFns();
   SpreadsheetApp.getActive().toast(made + ' invite link(s) ready. Click "Send ➜" for each guest.', 'Wedding');
 }
 
@@ -329,40 +381,30 @@ function doGet(e) {
     var r = sh.getRange(row, 1, 1, HEAD.length).getValues()[0];
     var out = { ok: true, name: String(r[0]), zafaf: zafafInvited(r) };
     if (out.zafaf) { out.ladies = +r[2] || 0; out.gents = +r[3] || 0; out.children = +r[4] || 0; out.answer = String(r[C.answer - 1] || ''); }
-    if (yes(r[C.binv - 1])) {
-      var d = fnDetails('barne') || {};
-      out.barne = { ladies: +r[C.bl - 1] || 0, gents: +r[C.bg - 1] || 0, children: +r[C.bc - 1] || 0, answer: String(r[C.bans - 1] || ''),
+    [['barne', 'Barne', C.binv], ['mehndi', 'Mehndi', C.minv]].forEach(function (f) {   // only for guests ticked for that function
+      if (!yes(r[f[2] - 1])) return;
+      var tab = fnTab(f[1]), at = fnRowOf(tab, r[C.code - 1]); if (!at) { syncFns(); at = fnRowOf(tab, r[C.code - 1]); }
+      var t = at ? tab.getRange(at, 1, 1, FN_HEAD.length).getValues()[0] : [];
+      var d = fnDetails(f[0]) || {};
+      out[f[0]] = { ladies: +t[F.l - 1] || 0, gents: +t[F.g - 1] || 0, children: +t[F.c - 1] || 0, answer: String(t[F.ans - 1] || ''),
         date: d.date || '', time: d.time || '', venue: d.venue || '', address: d.address || '', map: d.map || '' };
-    }
-    if (yes(r[C.minv - 1])) {                                   // Mehndi details: only for guests invited to the Mehndi
-      var m = fnDetails('mehndi') || {};
-      out.mehndi = { ladies: +r[C.ml - 1] || 0, gents: +r[C.mg - 1] || 0, children: +r[C.mc - 1] || 0, answer: String(r[C.mans - 1] || ''),
-        date: m.date || '', time: m.time || '', venue: m.venue || '', address: m.address || '', map: m.map || '' };
-    }
+    });
     return reply(out);
   }
   if (p.action === 'send') return p.k && p.k === sendKey() ? sendPage(p.k) : ContentService.createTextOutput('Not allowed');
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     summary();
-    if (p.action === 'rsvp_open' && p.fn === 'mehndi') {       // Mehndi answers: only for guests invited to the Mehndi
-      var am = ANSWERS[p.answer]; if (!am || !row) return reply({ ok: false });
-      var rm = sh.getRange(row, 1, 1, HEAD.length).getValues()[0]; if (!yes(rm[C.minv - 1])) return reply({ ok: false });
-      var nm2 = function (v) { return Math.max(0, Math.min(20, parseInt(v, 10) || 0)); };
-      var ml = Math.min(nm2(p.ladies), +rm[C.ml - 1] || 0), mg = Math.min(nm2(p.gents), +rm[C.mg - 1] || 0), mc = Math.min(nm2(p.children), +rm[C.mc - 1] || 0);
-      if (p.answer === 'no') { ml = mg = mc = 0; }
-      sh.getRange(row, C.mans, 1, 2).setValues([[am, new Date()]]);
-      sh.getRange(row, C.mcl, 1, 4).setValues([[ml, mg, mc, ml + mg + mc]]);
-      return reply({ ok: true });
-    }
-    if (p.action === 'rsvp_open' && p.fn === 'barne') {        // Barne answers: only for guests invited to Barne
-      var ab = ANSWERS[p.answer]; if (!ab || !row) return reply({ ok: false });
-      var rr = sh.getRange(row, 1, 1, HEAD.length).getValues()[0]; if (!yes(rr[C.binv - 1])) return reply({ ok: false });
-      var nb = function (v) { return Math.max(0, Math.min(20, parseInt(v, 10) || 0)); };
-      var bl = Math.min(nb(p.ladies), +rr[C.bl - 1] || 0), bg = Math.min(nb(p.gents), +rr[C.bg - 1] || 0), bc = Math.min(nb(p.children), +rr[C.bc - 1] || 0);
-      if (p.answer === 'no') { bl = bg = bc = 0; }
-      sh.getRange(row, C.bans, 1, 2).setValues([[ab, new Date()]]);
-      sh.getRange(row, C.bcl, 1, 4).setValues([[bl, bg, bc, bl + bg + bc]]);
+    if (p.action === 'rsvp_open' && (p.fn === 'barne' || p.fn === 'mehndi')) {   // only for guests ticked for that function
+      var af = ANSWERS[p.answer]; if (!af || !row) return reply({ ok: false });
+      var rg = sh.getRange(row, 1, 1, HEAD.length).getValues()[0]; if (!yes(rg[(p.fn === 'barne' ? C.binv : C.minv) - 1])) return reply({ ok: false });
+      var tb = fnTab(p.fn === 'barne' ? 'Barne' : 'Mehndi'), tr = fnRowOf(tb, rg[C.code - 1]); if (!tr) { syncFns(); tr = fnRowOf(tb, rg[C.code - 1]); } if (!tr) return reply({ ok: false });
+      var tv = tb.getRange(tr, 1, 1, FN_HEAD.length).getValues()[0];
+      var nf = function (v) { return Math.max(0, Math.min(20, parseInt(v, 10) || 0)); };
+      var fl = Math.min(nf(p.ladies), +tv[F.l - 1] || 0), fg = Math.min(nf(p.gents), +tv[F.g - 1] || 0), fc = Math.min(nf(p.children), +tv[F.c - 1] || 0);
+      if (p.answer === 'no') { fl = fg = fc = 0; }
+      tb.getRange(tr, F.ans, 1, 2).setValues([[af, new Date()]]);
+      tb.getRange(tr, F.cl, 1, 4).setValues([[fl, fg, fc, fl + fg + fc]]);
       return reply({ ok: true });
     }
     if (p.action === 'rsvp_open') {
