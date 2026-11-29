@@ -1,7 +1,7 @@
 /* Animation layer for the key page (GSAP). Keeps the original key-turning animation and sounds;
    adds an entrance, floating gold motes, a gentle push toward the keyhole, a gold burst and a soft handoff. */
 (function () {
-  if (!window.gsap) { document.documentElement.classList.add('ready'); return; }
+  if (!window.gsap) { document.documentElement.classList.add('ready', 'kready'); return; }
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var st = document.getElementById('stage');
   if (!st) return;
@@ -12,11 +12,19 @@
   document.head.appendChild(css);
   var HX = 303.8, HY = 302.9; // keyhole, in stage coordinates
 
-  /* 1. Entrance: the door comes out of the dark with a slow settle */
-  if (!reduce) {
-    gsap.fromTo('#bd1', { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power2.out' });
-    gsap.fromTo(st, { opacity: 0, '--s': 1.04 }, { opacity: 1, '--s': 1, duration: 1.2, ease: 'power2.out' });
-  } else document.documentElement.classList.add('ready');
+  /* 1. Entrance: waits until every picture of the key page has arrived, then fades in with a slow settle (never half-loaded) */
+  function entrance() {
+    document.documentElement.classList.add('kready');
+    if (!reduce) {
+      gsap.fromTo('#bd1', { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power2.out' });
+      gsap.fromTo(st, { opacity: 0, '--s': 1.04 }, { opacity: 1, '--s': 1, duration: 1.2, ease: 'power2.out' });
+    } else document.documentElement.classList.add('ready');
+  }
+  var imgs = [].slice.call(st.querySelectorAll('img')), started = false;
+  function go() { if (started) return; started = true; entrance(); }
+  Promise.all(imgs.map(function (im) { return (im.complete && im.naturalWidth) ? Promise.resolve() : new Promise(function (r) { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }); }))
+    .then(function () { return Promise.all(imgs.map(function (im) { return im.decode ? im.decode().catch(function () {}) : null; })); }).then(go);
+  setTimeout(go, 8000);
 
   /* 2. Gold motes drift around the keyhole while the guest decides to tap */
   var motes = [];

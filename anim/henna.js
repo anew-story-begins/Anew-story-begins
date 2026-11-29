@@ -6,7 +6,7 @@
     '.hnH{position:absolute;top:0;bottom:0;width:50%;overflow:hidden;will-change:transform}.hnH.l{left:0}.hnH.r{right:0}' +
     '.hnI{position:absolute;top:0;bottom:0;width:200%;--r:-20%;--r2:-20%}.hnH.l .hnI{left:0}.hnH.r .hnI{left:-100%}' +
     '.hnI i{position:absolute;inset:0;background-position:center;background-size:cover;background-repeat:no-repeat}' +
-    '.hnB{background-image:url(assets/mehndi_bg.jpg)}' +
+    '.hnB{background-image:url(assets/mehndi_cover.jpg?v=5)}' +
     '.hnG,.hnS,.hnR{background-image:url(assets/mehndi_glow.png)}.hnG{filter:drop-shadow(0 0 2px #fff1c4) drop-shadow(0 0 6px #ffb84a) brightness(1.15)}' +
     '.hnG,.hnS{-webkit-mask-image:radial-gradient(circle at 50% 50%,transparent calc(var(--r) - 22%),#000 calc(var(--r) - 7%),#000 var(--r),transparent calc(var(--r) + 5%));mask-image:radial-gradient(circle at 50% 50%,transparent calc(var(--r) - 22%),#000 calc(var(--r) - 7%),#000 var(--r),transparent calc(var(--r) + 5%))}' +
     '.hnS{filter:blur(6px) brightness(1.3) sepia(.35) saturate(1.3) hue-rotate(-8deg);mix-blend-mode:screen}.hnB{transition:none}' +
