@@ -30,7 +30,8 @@
     tl.fromTo(ph, { '--s': 0.94, '--ty': '22px', opacity: 0.25 }, { '--s': 1, '--ty': '0px', opacity: 1, duration: 0.9 });
     if (items.length) tl.fromTo(items, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.55, stagger: 0.06, clearProps: 'transform' }, 0.25);
     if (reduce) { tl.progress(1); return; }
-    if (i === 0) { tl.progress(1); return; }   /* first page shows straight away under the gold glow (no flicker) */
+    if (ph.id === 'p2' || i === 0) { tl.progress(1); return; }   /* Zafaf's first page shows straight away under the gold glow (no flicker) */
+    if (ph.id === 'bP' || ph.id === 'mP') { tl.progress(1); return; }   /* Barne and Mehndi cards have their own opening */
     if (window.ScrollTrigger) ScrollTrigger.create({
       trigger: sec, start: 'top 65%', end: 'bottom 35%',
       once: true, onEnter: function () { tl.restart(); }
