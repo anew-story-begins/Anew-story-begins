@@ -10,7 +10,7 @@
     '.mote{position:absolute;width:5px;height:5px;margin:-2.5px;border-radius:50%;pointer-events:none;z-index:8;background:radial-gradient(circle,#fff6d8 0%,#f3cf7a 45%,rgba(243,207,122,0) 72%)}' +
     '.spark{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;pointer-events:none;z-index:18;background:radial-gradient(circle,#fffdf2 0%,#ffe08a 40%,rgba(255,224,138,0) 70%)}';
   document.head.appendChild(css);
-  var HX = 290, HY = 250; // keyhole, in stage coordinates
+  var HX = 303.8, HY = 302.9; // keyhole, in stage coordinates
 
   /* 1. Entrance: the door comes out of the dark with a slow settle */
   if (!reduce) {

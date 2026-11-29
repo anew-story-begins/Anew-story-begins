@@ -19,8 +19,7 @@
   guestData().then(function (d) {
     if (!d || !d.ok) return;
     guestName = String(d.name || '').slice(0, 80);
-    if (d.zafaf === false) hideZafaf();
-    if (d.mehndi) { B = d.mehndi; showM(true); }   // the Mehndi always comes first
+    if (d.mehndi) { B = d.mehndi; showM(); }
     window.dispatchEvent(new Event('resize'));
     window.dispatchEvent(new CustomEvent('cardsready', { detail: 'mehndi' }));
   }).catch(function () { window.dispatchEvent(new CustomEvent('cardsready', { detail: 'mehndi' })); });
@@ -31,20 +30,18 @@
     window.scrollTo(0, 0);
   }
 
-  function showM(only) {
-    secs.forEach(function (s) { if (s) s.style.display = ''; });
-    document.querySelectorAll('#menu .it.mmenu').forEach(function (b) { b.style.display = ''; });
+  function showM() {
     fillDetails(); setupRsvp(); butterflies();
     var mt = document.querySelector('#mP .mtext');
-    if (only) { window.scrollTo(0, 0); if (mt && window.Typer) Typer.whenSeen(mt, $('mP')); return; }
     if (mt && window.Typer) Typer.prep(mt);
-    // seen after other cards: henna vines draw themselves over the card when the guest reaches it, then it is revealed
+    // the henna covers the card until the guest taps it: the glow runs through the design and it slides away
     var card = $('mP'), host = $('mPhen');
     if (!card || !host || !window.Henna) return;
     var done = false, hint = $('mPhint');
     Henna.cover(host);
     if (hint) { hint.textContent = 'TAP TO OPEN'; hint.style.cssText = 'display:block;z-index:8;background:rgba(122,83,32,.78);border-color:rgba(240,214,150,.9);color:#fff8e8'; }
-    function go() { if (done) return; done = true; if (hint) hint.style.display = 'none'; Henna.play(host, function () { Ribbon.reveal(card); if (mt && window.Typer) setTimeout(function () { Typer.play(mt); }, 500); }); }
+    function go() { if (done) return; done = true; if (hint) hint.style.display = 'none';
+      Henna.play(host, function () { Ribbon.reveal(card); window.dispatchEvent(new CustomEvent('cardopened', { detail: 'm' })); if (mt && window.Typer) setTimeout(function () { Typer.play(mt); }, 500); }); }
     card.addEventListener('click', go); if (hint) hint.addEventListener('click', go);
   }
 

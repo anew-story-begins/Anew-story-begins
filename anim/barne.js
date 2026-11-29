@@ -19,29 +19,10 @@
   guestData().then(function (d) {
     if (!d || !d.ok) return;
     guestName = String(d.name || '').slice(0, 80);
-    if (d.zafaf === false) hideZafaf();
-    if (d.barne) { B = d.barne; showBarne(!d.mehndi); }   // Barne is the first card unless the guest also has the Mehndi
-    if (d.zafaf !== false && (d.barne || d.mehndi)) zafafKey();
+    if (d.barne) { B = d.barne; showBarne(); }
     window.dispatchEvent(new Event('resize'));
     window.dispatchEvent(new CustomEvent('cardsready', { detail: 'barne' }));
   }).catch(function () { window.dispatchEvent(new CustomEvent('cardsready', { detail: 'barne' })); });
-
-  /* Zafaf after Mehndi or Barne: the Zafaf key door covers its first page until the guest taps the key */
-  function zafafKey() {
-    var p2 = $('p2'); if (!p2) return; var sec = p2.closest('.scr');
-    var cv = document.createElement('div');
-    cv.style.cssText = 'position:absolute;inset:0;z-index:50;background:#0b0204';
-    var f = document.createElement('iframe'); f.src = 'index.html?keyonly=1'; f.title = 'Zafaf invitation key'; f.setAttribute('allow', 'autoplay');
-    f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
-    cv.appendChild(f); sec.appendChild(cv);
-    window.addEventListener('message', function (e) {
-      if (!e.data || !e.data.keydone || e.source !== f.contentWindow) return;
-      var glow = document.createElement('div');
-      glow.style.cssText = 'position:absolute;inset:0;z-index:51;opacity:0;background:radial-gradient(circle at 50% 35%,#fffbe6 0%,#ffe9a0 30%,#f0c868 70%,#dca848 100%);transition:opacity .35s';
-      sec.appendChild(glow); requestAnimationFrame(function () { glow.style.opacity = '1'; });
-      setTimeout(function () { cv.remove(); glow.style.transition = 'opacity .5s'; glow.style.opacity = '0'; setTimeout(function () { glow.remove(); }, 600); }, 400);
-    });
-  }
 
   function hideZafaf() {
     ['p2', 'pMsg', 'p3', 'p4', 'p5'].forEach(function (id) { var e = $(id); if (e) e.closest('.scr').style.display = 'none'; });
@@ -49,20 +30,18 @@
     window.scrollTo(0, 0);
   }
 
-  function showBarne(only) {
-    secs.forEach(function (s) { if (s) s.style.display = ''; });
-    document.querySelectorAll('#menu .it.bmenu').forEach(function (b) { b.style.display = ''; });
+  function showBarne() {
     fillDetails(); setupRsvp(); butterflies();
     var bt = document.querySelector('#bP .btext');
-    if (only) { window.scrollTo(0, 0); if (bt && window.Typer) Typer.whenSeen(bt, $('bP')); return; }
     if (bt && window.Typer) Typer.prep(bt);
-    // seen after other cards: the same door with the blue bow covers the card until the guest taps it
+    // the door with the blue bow covers the card until the guest taps it
     var card = $('bP'), host = $('bPrib'), hint = $('bPhint');
     if (!card || !host || !window.Door) return;
     Door.cover(host);
     var done = false;
     if (hint) { hint.textContent = 'TAP TO OPEN'; hint.style.cssText = 'display:block;z-index:8;background:rgba(36,66,124,.72);border-color:rgba(255,255,255,.8);color:#fff'; }
-    function go() { if (done) return; done = true; if (hint) hint.style.display = 'none'; Door.play(host, function () { Ribbon.reveal(card); if (bt && window.Typer) setTimeout(function () { Typer.play(bt); }, 500); }); }
+    function go() { if (done) return; done = true; if (hint) hint.style.display = 'none';
+      Door.play(host, function () { Ribbon.reveal(card); window.dispatchEvent(new CustomEvent('cardopened', { detail: 'b' })); if (bt && window.Typer) setTimeout(function () { Typer.play(bt); }, 500); }); }
     card.addEventListener('click', go); if (hint) hint.addEventListener('click', go);
   }
 
