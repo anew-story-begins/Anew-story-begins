@@ -12,8 +12,8 @@
 var SITE = 'https://anew-story-begins.github.io/Anew-story-begins/';
 // Wedding WhatsApp group (guests who turn on Updates & Reminders are invited to join it)
 var GROUP = 'https://chat.whatsapp.com/Bxaf5dKSHY02HZL1HQibKn';
-var HEAD = ['Name', 'WhatsApp', 'Ladies', 'Gents', 'Children', 'Code', 'Invite link', 'Send invite', 'Answer', 'Answered on', 'Note', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total', 'Send reminder', 'Invite sent?', 'Reminder sent?', 'Wants updates', 'Wants reminder', 'Send update', 'Zafaf', 'Barne', 'Mehndi'];
-var C = { name: 1, phone: 2, ladies: 3, gents: 4, children: 5, code: 6, link: 7, send: 8, answer: 9, at: 10, note: 11, cl: 12, cg: 13, cc: 14, ct: 15, rem: 16, isent: 17, rsent: 18, wup: 19, wrem: 20, upd: 21, zinv: 22, binv: 23, minv: 24 };
+var HEAD = ['Zafaf', 'Barne', 'Mehndi', 'Name', 'WhatsApp', 'Ladies', 'Gents', 'Children', 'Code', 'Invite link', 'Send invite', 'Answer', 'Answered on', 'Note', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total', 'Send reminder', 'Invite sent?', 'Reminder sent?', 'Wants updates', 'Wants reminder', 'Send update'];
+var C = { zinv: 1, binv: 2, minv: 3, name: 4, phone: 5, ladies: 6, gents: 7, children: 8, code: 9, link: 10, send: 11, answer: 12, at: 13, note: 14, cl: 15, cg: 16, cc: 17, ct: 18, rem: 19, isent: 20, rsent: 21, wup: 22, wrem: 23, upd: 24 };
 // Barne and Mehndi each have their own tab with their own numbers and answers
 var FN_HEAD = ['Name', 'Code', 'Ladies', 'Gents', 'Children', 'Answer', 'Answered on', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total'];
 var F = { name: 1, code: 2, l: 3, g: 4, c: 5, ans: 6, at: 7, cl: 8, cg: 9, cc: 10, ct: 11 };
@@ -77,7 +77,9 @@ function syncFns() {
   var sh = guests(), last = sh.getLastRow(); if (last < 2) return;
   var rows = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
   [['Barne', C.binv], ['Mehndi', C.minv]].forEach(function (f) {
-    var tab = fnTab(f[0]);
+    var tab = fnTab(f[0]), keep = {};
+    rows.forEach(function (r) { if (String(r[C.name - 1]).trim() && r[C.code - 1] && yes(r[f[1] - 1])) keep[String(r[C.code - 1])] = true; });
+    for (var t = tab.getLastRow(); t >= 2; t--) { var tc = String(tab.getRange(t, F.code).getValue()); if (tc && !keep[tc]) tab.deleteRow(t); }
     rows.forEach(function (r) {
       var name = String(r[C.name - 1]).trim(), code = r[C.code - 1];
       if (!name || !code || !yes(r[f[1] - 1])) return;
@@ -94,7 +96,7 @@ function onEdit(e) {
     if (r.getColumn() <= C.minv && r.getLastColumn() >= C.zinv) { if (r.getRow() > 1) { makeLinksQuiet(); syncFns(); } }
   } catch (err) {}
 }
-function makeLinksQuiet() { var sh = guests(), last = sh.getLastRow(); if (last < 2) return; var rows = sh.getRange(2, C.name, last - 1, C.code).getValues(); if (rows.some(function (r) { return String(r[0]).trim() && !r[C.code - 1]; })) makeLinks(); }
+function makeLinksQuiet() { var sh = guests(), last = sh.getLastRow(); if (last < 2) return; var rows = sh.getRange(2, C.name, last - 1, C.code - C.name + 1).getValues(); if (rows.some(function (r) { return String(r[0]).trim() && !r[C.code - C.name]; })) makeLinks(); }
 
 function guests() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Guests');
@@ -102,20 +104,28 @@ function guests() {
     sh = ss.insertSheet('Guests', 0);
     sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#f4e7cd');
     sh.setFrozenRows(1);
-    sh.getRange('B:B').setNumberFormat('@');
-    sh.setColumnWidth(1, 200); sh.setColumnWidth(7, 260); sh.setColumnWidth(8, 120); sh.setColumnWidth(11, 260);
+    sh.getRange(2, C.zinv, 299, 3).insertCheckboxes();
+    sh.getRange(1, C.phone, 300, 1).setNumberFormat('@');
+    sh.setColumnWidth(1, 60); sh.setColumnWidth(2, 60); sh.setColumnWidth(3, 66);
+    sh.setColumnWidth(C.name, 200); sh.setColumnWidth(C.link, 260); sh.setColumnWidth(C.send, 120); sh.setColumnWidth(C.note, 260);
+    return sh;
   }
-  // add any new headings to an existing sheet
-  var had = sh.getLastColumn();
-  if (had < HEAD.length) {
-    sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#f4e7cd');
-    var n = Math.max(sh.getLastRow(), 300);
-    sh.getRange(2, C.zinv, n - 1, 3).insertCheckboxes();
-    if (had < C.zinv) {                       // first time: guests already in the list keep their Zafaf invitation
-      var last = sh.getLastRow();
-      if (last >= 2) { var nm = sh.getRange(2, 1, last - 1, 1).getValues(); sh.getRange(2, C.zinv, last - 1, 1).setValues(nm.map(function (r) { return [!!String(r[0]).trim()]; })); }
+  // an older sheet starts with "Name" in column A: move it to the new layout (tick boxes in A, B, C); nothing is lost
+  if (String(sh.getRange(1, 1).getValue()).trim() === 'Name') {
+    var oldTicks = String(sh.getRange(1, 22).getValue()).trim() === 'Zafaf';   // tick boxes from the earlier version (columns V, W, X)
+    sh.insertColumnsBefore(1, 3);
+    var last = sh.getLastRow();
+    if (last >= 2) {
+      if (oldTicks) sh.getRange(2, 1, last - 1, 3).setValues(sh.getRange(2, 25, last - 1, 3).getValues());
+      else { var nm = sh.getRange(2, C.name, last - 1, 1).getValues(); sh.getRange(2, 1, last - 1, 3).setValues(nm.map(function (r) { return [!!String(r[0]).trim(), false, false]; })); }   // everyone already listed keeps their Zafaf invitation
     }
+    if (oldTicks) sh.deleteColumns(25, 3);
+    sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#f4e7cd');
+    sh.getRange(2, C.zinv, Math.max(sh.getLastRow(), 300) - 1, 3).insertCheckboxes();
+    sh.setColumnWidth(1, 60); sh.setColumnWidth(2, 60); sh.setColumnWidth(3, 66);
+    var su = ss.getSheetByName('Summary'); if (su) su.getRange(1, 1).setValue('');   // rebuild the summary for the new layout
   }
+  if (sh.getLastColumn() < HEAD.length) sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#f4e7cd');
   return sh;
 }
 
@@ -201,48 +211,53 @@ function makeUpdates() {
 // "Summary" tab: every number is a live formula, so it updates by itself the moment a guest answers.
 function summary() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Summary');
-  if (sh) return lists(sh);
-  sh = ss.insertSheet('Summary', 1);
-  var rows = [
-    ['WEDDING SUMMARY (updates live)', ''],
-    ['Invitations (families)', '=COUNTA(Guests!A2:A)'],
-    ['Invited ladies', '=SUM(Guests!C2:C)'],
-    ['Invited gents', '=SUM(Guests!D2:D)'],
-    ['Invited children', '=SUM(Guests!E2:E)'],
-    ['Invited people in total', '=B3+B4+B5'],
-    ['', ''],
-    ['Joyfully accepts', '=COUNTIF(Guests!I2:I,"Joyfully accepts")'],
-    ['Maybe', '=COUNTIF(Guests!I2:I,"Maybe")'],
-    ['Regretfully declines', '=COUNTIF(Guests!I2:I,"Regretfully declines")'],
-    ['Not answered yet', '=COUNTA(Guests!A2:A)-COUNTA(Guests!I2:I)'],
-    ['', ''],
-    ['Coming: gents', '=SUMIF(Guests!I2:I,"Joyfully accepts",Guests!M2:M)'],
-    ['Coming: ladies', '=SUMIF(Guests!I2:I,"Joyfully accepts",Guests!L2:L)'],
-    ['Coming: children', '=SUMIF(Guests!I2:I,"Joyfully accepts",Guests!N2:N)'],
-    ['COMING IN TOTAL (said yes)', '=B13+B14+B15'],
-    ['Maybe coming (people)', '=SUMIF(Guests!I2:I,"Maybe",Guests!O2:O)'],
-    ['', ''],
-    ['Answers without a personal link: yes (people)', "=IFERROR(SUMIF('Other RSVPs'!C2:C,\"Joyfully accepts\",'Other RSVPs'!G2:G),0)"],
-    ['Last updated', '=MAX(Guests!J2:J)']
-  ];
-  sh.getRange(1, 1, rows.length, 2).setValues(rows);
-  sh.getRange('A1:B1').setFontWeight('bold').setBackground('#f4e7cd');
-  sh.getRange('A16:B16').setFontWeight('bold').setBackground('#f4e7cd');
-  sh.getRange('B20').setNumberFormat('d mmm yyyy, h:mm am/pm');
-  sh.setColumnWidth(1, 330); sh.setColumnWidth(2, 160);
+  if (sh && sh.getRange(1, 1).getValue() === 'ZAFAF') return lists(sh);
+  if (!sh) sh = ss.insertSheet('Summary', 1); else sh.clear();
+  var Z = { tick: 'Guests!A2:A', name: 'Guests!D2:D', l: 'Guests!F2:F', g: 'Guests!G2:G', c: 'Guests!H2:H', ans: 'Guests!L2:L', cl: 'Guests!O2:O', cg: 'Guests!P2:P', cc: 'Guests!Q2:Q', ct: 'Guests!R2:R' };
+  function fnCol(tab) { var q = "'" + tab + "'!"; return { tick: '', name: q + 'A2:A', l: q + 'C2:C', g: q + 'D2:D', c: q + 'E2:E', ans: q + 'F2:F', cl: q + 'H2:H', cg: q + 'I2:I', cc: q + 'J2:J', ct: q + 'K2:K' }; }
+  function col(x) {
+    var w = x.tick ? x.tick + '=TRUE,' : '';                        // Zafaf counts only guests ticked for Zafaf
+    var cnt = function (cond) { return x.tick ? 'COUNTIFS(' + x.tick + ',TRUE,' + x.name + ',"<>"' + (cond ? ',' + x.ans + ',"' + cond + '"' : '') + ')' : 'COUNTIFS(' + x.name + ',"<>"' + (cond ? ',' + x.ans + ',"' + cond + '"' : '') + ')'; };
+    var sum = function (r, cond) { return x.tick ? 'SUMIFS(' + r + ',' + x.tick + ',TRUE' + (cond ? ',' + x.ans + ',"' + cond + '"' : '') + ')' : (cond ? 'SUMIFS(' + r + ',' + x.ans + ',"' + cond + '")' : 'SUM(' + r + ')'); };
+    var names = function (cond) { return '=IFERROR(TEXTJOIN(CHAR(10),TRUE,FILTER(' + x.name + '&IF(' + x.ct + '<>""," ("&' + x.ct + '&")",""),' + w + x.name + '<>"",' + x.ans + '="' + cond + '")),"—")'; };
+    var notAns = '=IFERROR(TEXTJOIN(CHAR(10),TRUE,FILTER(' + x.name + ',' + w + x.name + '<>"",' + x.ans + '="")),"Everyone has answered")';
+    return [
+      '="Invited families: "&' + cnt(''),
+      '="Invited ladies: "&' + sum(x.l), '="Invited gents: "&' + sum(x.g), '="Invited children: "&' + sum(x.c),
+      '="Invited in total: "&(' + sum(x.l) + '+' + sum(x.g) + '+' + sum(x.c) + ')',
+      '',
+      '="Joyfully accepts: "&' + cnt('Joyfully accepts'), '="Maybe: "&' + cnt('Maybe'), '="Regretfully declines: "&' + cnt('Regretfully declines'),
+      '="Not answered yet: "&(' + cnt('') + '-' + cnt('Joyfully accepts') + '-' + cnt('Maybe') + '-' + cnt('Regretfully declines') + ')',
+      '',
+      '="Coming ladies: "&' + sum(x.cl, 'Joyfully accepts'), '="Coming gents: "&' + sum(x.cg, 'Joyfully accepts'), '="Coming children: "&' + sum(x.cc, 'Joyfully accepts'),
+      '="COMING IN TOTAL: "&' + sum(x.ct, 'Joyfully accepts'), '="Maybe coming (people): "&' + sum(x.ct, 'Maybe'),
+      '',
+      'ACCEPTED (people coming)', names('Joyfully accepts'), 'SAID MAYBE', names('Maybe'), 'DECLINED', names('Regretfully declines'), 'NOT ANSWERED YET', notAns
+    ];
+  }
+  fnTab('Barne'); fnTab('Mehndi');
+  var cols = [col(Z), col(fnCol('Barne')), col(fnCol('Mehndi'))], n = cols[0].length;
+  sh.getRange(1, 1, 1, 3).setValues([['ZAFAF', 'BARNE', 'MEHNDI']]).setFontWeight('bold').setHorizontalAlignment('center');
+  sh.getRange(1, 1).setBackground('#f4e7cd'); sh.getRange(1, 2).setBackground('#dfe8f6'); sh.getRange(1, 3).setBackground('#f1e4c8');
+  var vals = []; for (var i = 0; i < n; i++) vals.push([cols[0][i], cols[1][i], cols[2][i]]);
+  sh.getRange(2, 1, n, 3).setValues(vals);
+  [16, 19, 21, 23, 25].forEach(function (r) { sh.getRange(r, 1, 1, 3).setFontWeight('bold'); });
+  sh.getRange(2, 1, n + 1, 3).setVerticalAlignment('top').setWrap(true);
+  sh.setColumnWidth(1, 240); sh.setColumnWidth(2, 240); sh.setColumnWidth(3, 240);
+  sh.setFrozenRows(1);
   return lists(sh);
 }
 
-// Live name lists on the Summary tab: who has not answered, whose invite / reminder is not ticked as sent.
+// Live name lists on the Summary tab (Zafaf): who has not answered, whose invite / reminder is not ticked as sent.
 function lists(sh) {
-  var T3 = 'REMINDER NOT SENT YET (said yes / maybe)';
-  if (sh.getRange('L1').getValue() === T3) return sh;   // already up to date
-  sh.getRange('D1:Z200').clear();
-  var ok = '((Guests!I2:I="Joyfully accepts")+(Guests!I2:I="Maybe"))*(Guests!T2:T<>"No")*(Guests!R2:R<>TRUE)';
+  var T3 = 'ZAFAF: REMINDER NOT SENT YET (yes / maybe)';
+  if (sh.getRange('M1').getValue() === T3) return sh;   // already up to date
+  sh.getRange('E1:Z200').clear();
+  var ok = '((Guests!L2:L="Joyfully accepts")+(Guests!L2:L="Maybe"))*(Guests!W2:W<>"No")*(Guests!U2:U<>TRUE)';
   var L = [
-    ['D', 'NOT ANSWERED YET', ['Name', 'WhatsApp'], '=IFERROR(FILTER(Guests!A2:B,Guests!A2:A<>"",Guests!I2:I=""),"Everyone has answered")'],
-    ['H', 'INVITE NOT SENT YET', ['Name', 'WhatsApp'], '=IFERROR(FILTER(Guests!A2:B,Guests!A2:A<>"",Guests!Q2:Q<>TRUE),"All invites sent")'],
-    ['L', T3, ['Name', 'WhatsApp', 'Answer'], '=IFERROR(FILTER({Guests!A2:B,Guests!I2:I},' + ok + '),"All reminders sent")']
+    ['E', 'ZAFAF: NOT ANSWERED YET', ['Name', 'WhatsApp'], '=IFERROR(FILTER(Guests!D2:E,Guests!D2:D<>"",Guests!A2:A=TRUE,Guests!L2:L=""),"Everyone has answered")'],
+    ['I', 'INVITE NOT SENT YET', ['Name', 'WhatsApp'], '=IFERROR(FILTER(Guests!D2:E,Guests!D2:D<>"",Guests!T2:T<>TRUE),"All invites sent")'],
+    ['M', T3, ['Name', 'WhatsApp', 'Answer'], '=IFERROR(FILTER({Guests!D2:E,Guests!L2:L},' + ok + '),"All reminders sent")']
   ];
   L.forEach(function (l) {
     var col = l[0].charCodeAt(0) - 64;
@@ -252,7 +267,7 @@ function lists(sh) {
     sh.getRange(3, col).setFormula(l[3]);
     sh.setColumnWidth(col, 200); sh.setColumnWidth(col + 1, 130); if (l[2].length > 2) sh.setColumnWidth(col + 2, 150);
   });
-  sh.getRange('E:E').setNumberFormat('0'); sh.getRange('I:I').setNumberFormat('0'); sh.getRange('M:M').setNumberFormat('0');
+  sh.getRange('F:F').setNumberFormat('0'); sh.getRange('J:J').setNumberFormat('0'); sh.getRange('N:N').setNumberFormat('0');
   return sh;
 }
 
@@ -304,11 +319,11 @@ function sendKey() {
 function sendPageUrl() { var u = ScriptApp.getService().getUrl(); return u ? u + '?action=send&k=' + sendKey() : ''; }
 function showSendLink() {
   var u = sendPageUrl(), sh = summary();
-  sh.getRange('A23').setValue('Phone sending page (private, do not share):').setFontWeight('bold');
-  sh.getRange('A24').setValue(u || 'Deploy the web app first (Deploy > Manage deployments).');
-  sh.getRange('A26').setValue('Wedding WhatsApp group (send reminders and updates here):').setFontWeight('bold');
-  sh.getRange('A27').setFormula('=HYPERLINK("' + GROUP + '","Open the wedding group ➜")');
-  SpreadsheetApp.getActive().toast('Your private sending page link is on the Summary tab (cell A24).', 'Wedding', 8);
+  sh.getRange('A28').setValue('Phone sending page (private, do not share):').setFontWeight('bold');
+  sh.getRange('A29').setValue(u || 'Deploy the web app first (Deploy > Manage deployments).');
+  sh.getRange('A31').setValue('Wedding WhatsApp group (send reminders and updates here):').setFontWeight('bold');
+  sh.getRange('A32').setFormula('=HYPERLINK("' + GROUP + '","Open the wedding group ➜")');
+  SpreadsheetApp.getActive().toast('Your private sending page link is on the Summary tab (cell A29).', 'Wedding', 8);
 }
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function sendPage(k) {
@@ -379,8 +394,8 @@ function doGet(e) {
   if (p.action === 'guest') {
     if (!row) return reply({ ok: false });
     var r = sh.getRange(row, 1, 1, HEAD.length).getValues()[0];
-    var out = { ok: true, name: String(r[0]), zafaf: zafafInvited(r) };
-    if (out.zafaf) { out.ladies = +r[2] || 0; out.gents = +r[3] || 0; out.children = +r[4] || 0; out.answer = String(r[C.answer - 1] || ''); }
+    var out = { ok: true, name: String(r[C.name - 1]), zafaf: zafafInvited(r) };
+    if (out.zafaf) { out.ladies = +r[C.ladies - 1] || 0; out.gents = +r[C.gents - 1] || 0; out.children = +r[C.children - 1] || 0; out.answer = String(r[C.answer - 1] || ''); }
     [['barne', 'Barne', C.binv], ['mehndi', 'Mehndi', C.minv]].forEach(function (f) {   // only for guests ticked for that function
       if (!yes(r[f[2] - 1])) return;
       var tab = fnTab(f[1]), at = fnRowOf(tab, r[C.code - 1]); if (!at) { syncFns(); at = fnRowOf(tab, r[C.code - 1]); }
