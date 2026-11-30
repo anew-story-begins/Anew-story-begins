@@ -39,7 +39,7 @@
     if (!card || !host || !window.Henna) return;
     var done = false, hint = $('mPhint');
     Henna.cover(host);
-    if (hint) { hint.textContent = 'TAP TO OPEN'; hint.style.cssText = 'display:block;z-index:8;background:rgba(74,92,78,.8);border-color:rgba(226,236,228,.9);color:#f4f8f5'; }
+    if (hint) { hint.textContent = 'TAP TO OPEN'; hint.style.cssText = 'display:block;z-index:8;background:rgba(10,72,62,.88);border-color:rgba(220,240,234,.9);color:#f2fbf8'; }
     function go() { if (done) return; done = true; if (hint) hint.style.display = 'none';
       Henna.play(host, function () { Ribbon.reveal(card); window.dispatchEvent(new CustomEvent('cardopened', { detail: 'm' })); if (mt && window.Typer) setTimeout(function () { Typer.play(mt); }, 500); }); }
     card.addEventListener('click', go); if (hint) hint.addEventListener('click', go);
