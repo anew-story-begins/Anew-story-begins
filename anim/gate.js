@@ -9,11 +9,13 @@
   function sec(id) { var e = $(id); return e && e.closest('.scr'); }
 
   var css = document.createElement('style');
-  css.textContent = '.gx{position:absolute;left:50%;bottom:10px;z-index:9;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;cursor:pointer;color:var(--gxc,#8a6a35);font:600 9px Cinzel,serif;letter-spacing:.24em;padding:6px 10px;text-shadow:0 0 6px rgba(255,255,255,.7)}' +
-    '.gx svg{width:20px;height:20px;animation:gxb 1.6s ease-in-out infinite;filter:drop-shadow(0 0 3px rgba(255,255,255,.8))}' +
-    '@keyframes gxb{0%,100%{transform:translateY(-3px);opacity:.55}50%{transform:translateY(4px);opacity:1}}@media(prefers-reduced-motion:reduce){.gx svg{animation:none}}';
+  css.textContent = '.gx{position:absolute;left:50%;bottom:12px;z-index:9;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:0;border:0;background:none;cursor:pointer;color:var(--gxc,#8a6a35);font:600 13px Cinzel,serif;letter-spacing:.25em;padding:4px 10px 4px 13px;text-shadow:0 0 4px #fff,0 0 10px rgba(255,255,255,.9),0 0 18px rgba(255,255,255,.6)}' +
+    '.gx svg{width:44px;height:32px;animation:gxb 1.4s ease-in-out infinite;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px rgba(255,255,255,.85))}' +
+    '.gx svg path{stroke-width:2.6}' +
+    '@keyframes gxb{0%,100%{transform:translateY(-4px);opacity:.65}50%{transform:translateY(5px);opacity:1}}' +
+    '@media(prefers-reduced-motion:reduce){.gx svg{animation:none}}';
   document.head.appendChild(css);
-  var COL = { pI: '#8a6a35', mP: '#0b4a40', mD: '#7a5320', mR: '#7a5320', bP: '#22397a', bD: '#22397a', bR: '#22397a', p2: '#f3e2c0', pMsg: '#f3e2c0', p3: '#f3e2c0', p4: '#f3e2c0', p5: '#f3e2c0' };
+  var COL = { pI: '#5e4214', mP: '#0b4a40', mD: '#0b4a40', mR: '#0b4a40', bP: '#22397a', bD: '#22397a', bR: '#22397a', p2: '#7a1626', pMsg: '#7a1626', p3: '#7a1626', p4: '#7a1626', p5: '#7a1626' };
 
   function visible() { return [].slice.call(document.querySelectorAll('.scr')).filter(function (s) { return s.style.display !== 'none' && getComputedStyle(s).display !== 'none' && s.querySelector('.ph'); }); }
   function closedFirst(ph) { for (var k in PAGES) if (PAGES[k][0] === ph.id && !opened[k]) return true; return false; }

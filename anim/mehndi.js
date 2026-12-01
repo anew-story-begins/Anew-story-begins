@@ -31,7 +31,7 @@
   }
 
   function showM() {
-    fillDetails(); setupRsvp(); butterflies();
+    fillDetails(); setupRsvp(); setupNote(); butterflies();
     var mt = document.querySelector('#mP .mtext');
     if (mt && window.Typer) Typer.prep(mt);
     // the henna covers the card until the guest taps it: the glow runs through the design and it slides away
@@ -48,12 +48,12 @@
   /* the gold Zafaf butterflies flying on every Mehndi page, the same flight and wing beat as the Zafaf card */
   function bfB() {
     if (typeof window.bfh !== 'function') return '';
-    return bfh(); return bfh().replace(/url\(#wg\)/g, 'url(#bwg)').replace(/#6b4207/g, '#34558f').replace(/#7a4a0a/g, '#4d6fae').replace(/#fff6d0/g, '#ffffff')
-      .replace(/#8a5a10/g, '#7d9bd2').replace(/#fff0a8/g, '#f1f6ff').replace(/#4a2a05/g, '#203660').replace(/#5a3408/g, '#28426f').replace(/#3a2004/g, '#1a2c4f');
+    return bfh().replace(/url\(#wg\)/g, 'url(#twg)').replace(/#6b4207/g, '#1f5f53').replace(/#7a4a0a/g, '#3f8b7c').replace(/#fff6d0/g, '#ffffff')
+      .replace(/#8a5a10/g, '#7fbfb1').replace(/#fff0a8/g, '#effaf7').replace(/#4a2a05/g, '#0f3d35').replace(/#5a3408/g, '#164a40').replace(/#3a2004/g, '#0b3029');
   }
   function butterflies() {
     var red = matchMedia('(prefers-reduced-motion: reduce)').matches, svg = bfB(); if (!svg) return;
-    var GC = ['#fff6cf', '#ffd966', '#f6b73c', '#ffffff', '#f3c98a'];
+    var GC = ['#ffffff', '#e6f7f2', '#bfe8de', '#9fd8ca', '#f4fbf9'];
     [['mP', [{ ax: 105, ay: 230, fx: .33, fy: .25, p: .6 }, { ax: 90, ay: 200, fx: .28, fy: .31, p: 3.6 }]],
      ['mD', [{ ax: 110, ay: 250, fx: .31, fy: .22, p: 2.1 }]],
      ['mR', [{ ax: 110, ay: 250, fx: .3, fy: .24, p: 4.4 }]]].forEach(function (cfg) {
@@ -114,6 +114,16 @@
   }
 
   function opts(id, max) { var el = $(id); el.innerHTML = ''; for (var i = 0; i <= max; i++) { var o = document.createElement('option'); o.value = i; o.textContent = i; el.appendChild(o); } el.value = max; el.closest('label').style.display = max > 0 ? '' : 'none'; }
+  function setupNote() {
+    var f = $('mrNote'); if (!f) return;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var inp = $('mrNoteIn'), t = inp.value.trim(), msg = $('mrMsg'), b = f.querySelector('button'); if (!t) { inp.focus(); return; }
+      b.disabled = true;
+      fetch(SHEET + '?g=' + code + '&action=note_open&fn=mehndi&name=' + encodeURIComponent(guestName) + '&text=' + encodeURIComponent(t.slice(0, 500)), { mode: 'no-cors' })
+        .then(function () { b.disabled = false; inp.value = ''; msg.textContent = 'Thank you' + (guestName ? ', ' + guestName : '') + '! Your note has been sent to the newlyweds.'; },
+              function () { b.disabled = false; msg.textContent = 'Could not send. Please check your internet and try again.'; });
+    });
+  }
   function setupRsvp() {
     $('mrName').value = guestName; $('mrName').readOnly = !!guestName;
     opts('mrG', B.gents); opts('mrL', B.ladies); opts('mrC', B.children);

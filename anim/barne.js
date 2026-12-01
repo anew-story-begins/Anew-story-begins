@@ -31,7 +31,7 @@
   }
 
   function showBarne() {
-    fillDetails(); setupRsvp(); butterflies();
+    fillDetails(); setupRsvp(); setupNote(); butterflies();
     var bt = document.querySelector('#bP .btext');
     if (bt && window.Typer) Typer.prep(bt);
     // the door with the blue bow covers the card until the guest taps it
@@ -114,6 +114,16 @@
   }
 
   function opts(id, max) { var el = $(id); el.innerHTML = ''; for (var i = 0; i <= max; i++) { var o = document.createElement('option'); o.value = i; o.textContent = i; el.appendChild(o); } el.value = max; el.closest('label').style.display = max > 0 ? '' : 'none'; }
+  function setupNote() {
+    var f = $('brNote'); if (!f) return;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var inp = $('brNoteIn'), t = inp.value.trim(), msg = $('brMsg'), b = f.querySelector('button'); if (!t) { inp.focus(); return; }
+      b.disabled = true;
+      fetch(SHEET + '?g=' + code + '&action=note_open&fn=barne&name=' + encodeURIComponent(guestName) + '&text=' + encodeURIComponent(t.slice(0, 500)), { mode: 'no-cors' })
+        .then(function () { b.disabled = false; inp.value = ''; msg.textContent = 'Thank you' + (guestName ? ', ' + guestName : '') + '! Your note has been sent to the newlyweds.'; },
+              function () { b.disabled = false; msg.textContent = 'Could not send. Please check your internet and try again.'; });
+    });
+  }
   function setupRsvp() {
     $('brName').value = guestName; $('brName').readOnly = !!guestName;
     opts('brG', B.gents); opts('brL', B.ladies); opts('brC', B.children);
