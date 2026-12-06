@@ -49,9 +49,23 @@ function functionsTab() {
 }
 function fnDetails(name) {
   var sh = functionsTab(), last = sh.getLastRow(); if (last < 2) return null;
-  var rows = sh.getRange(2, 1, last - 1, 6).getDisplayValues();
-  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]).trim().toLowerCase() === name)
-    return { date: clean(rows[i][1], 20), time: clean(rows[i][2], 10), venue: clean(rows[i][3], 120), address: clean(rows[i][4], 200), map: /^https:\/\//.test(rows[i][5]) ? String(rows[i][5]).slice(0, 500) : '' };
+  var raw = sh.getRange(2, 1, last - 1, 6).getValues(), shown = sh.getRange(2, 1, last - 1, 6).getDisplayValues(), tz = 'Africa/Nairobi';
+  /* dates and times are understood however the sheet stores them (a real date, 2026-12-20, 20/12/2026, 7:30 PM, 19:30...) */
+  function dateOf(v, d) {
+    if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+    d = String(d || v || '').trim(); var m;
+    if ((m = d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+    if ((m = d.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);   // day/month/year
+    var p = new Date(d); return isNaN(p) ? '' : Utilities.formatDate(p, tz, 'yyyy-MM-dd');
+  }
+  function timeOf(v, d) {
+    if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, tz, 'HH:mm');
+    d = String(d || v || '').trim().toLowerCase(); var m = d.match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?/); if (!m) return '';
+    var h = +m[1], mi = m[2] || '00'; if (m[3] === 'pm' && h < 12) h += 12; if (m[3] === 'am' && h === 12) h = 0;
+    return h > 23 ? '' : ('0' + h).slice(-2) + ':' + mi;
+  }
+  for (var i = 0; i < raw.length; i++) if (String(raw[i][0]).trim().toLowerCase() === name)
+    return { date: dateOf(raw[i][1], shown[i][1]), time: timeOf(raw[i][2], shown[i][2]), venue: clean(shown[i][3], 120), address: clean(shown[i][4], 200), map: /^https:\/\//.test(shown[i][5]) ? String(shown[i][5]).slice(0, 500) : '' };
   return null;
 }
 function yes(v) { return v === true || /^(y|yes|true|1|✓|✔)$/i.test(String(v).trim()); }
@@ -408,6 +422,7 @@ function log(name, headers, row) {
 
 function doGet(e) {
   var p = (e && e.parameter) || {}, sh = guests(), row = findRow(sh, p.g || p.code);
+  if (p.action === 'details') return reply({ ok: true, zafaf: fnDetails('zafaf') || {} });   // Zafaf date, time, venue, map from the Functions tab
   if (p.action === 'guest') {
     if (!row) return reply({ ok: false });
     var r = sh.getRange(row, 1, 1, HEAD.length).getValues()[0];
