@@ -74,27 +74,43 @@ function fnRowOf(tab, code) {
   for (var i = 0; i < codes.length; i++) if (String(codes[i][0]) === String(code)) return i + 2;
   return 0;
 }
+var HOLDING = false;   // true while doGet already holds the script lock
 function syncFns() {
-  var sh = guests(), last = sh.getLastRow(); if (last < 2) return;
-  var rows = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
-  [['Barne', C.binv], ['Mehndi', C.minv]].forEach(function (f) {
-    var tab = fnTab(f[0]), keep = {};
-    rows.forEach(function (r) { if (String(r[C.name - 1]).trim() && r[C.code - 1] && yes(r[f[1] - 1])) keep[String(r[C.code - 1])] = true; });
-    for (var t = tab.getLastRow(); t >= 2; t--) { var tc = String(tab.getRange(t, F.code).getValue()); if (tc && !keep[tc]) tab.deleteRow(t); }
-    rows.forEach(function (r) {
-      var name = String(r[C.name - 1]).trim(), code = r[C.code - 1];
-      if (!name || !code || !yes(r[f[1] - 1])) return;
-      var at = fnRowOf(tab, code);
-      if (at) tab.getRange(at, F.name).setValue(name);
-      else tab.appendRow([name, code, 0, 0, 0, '', '', '', '', '', '', '']);
+  var lock = HOLDING ? null : LockService.getScriptLock();   // one update at a time, so a guest is never added twice
+  if (lock) { try { lock.waitLock(20000); } catch (e) { return; } }
+  try {
+    var sh = guests(), last = sh.getLastRow(); if (last < 2) return;
+    var rows = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
+    [['Barne', C.binv], ['Mehndi', C.minv]].forEach(function (f) {
+      var tab = fnTab(f[0]), keep = {};
+      rows.forEach(function (r) { if (String(r[C.name - 1]).trim() && r[C.code - 1] && yes(r[f[1] - 1])) keep[String(r[C.code - 1])] = true; });
+      /* remove rows of guests no longer ticked, and any repeated rows (keeps the one with numbers or an answer) */
+      var tl = tab.getLastRow(), vals = tl >= 2 ? tab.getRange(2, 1, tl - 1, FN_HEAD.length).getValues() : [], best = {}, drop = [];
+      vals.forEach(function (v, i) {
+        var c = String(v[F.code - 1]).trim();
+        if (!c) { if (!String(v[F.name - 1]).trim()) drop.push(i + 2); return; }
+        if (!keep[c]) { drop.push(i + 2); return; }
+        var score = (v[F.ans - 1] ? 4 : 0) + ((+v[F.l - 1] || 0) + (+v[F.g - 1] || 0) + (+v[F.c - 1] || 0) ? 2 : 0) + (v[F.note - 1] ? 1 : 0);
+        if (best[c] == null) best[c] = { row: i + 2, score: score };
+        else if (score > best[c].score) { drop.push(best[c].row); best[c] = { row: i + 2, score: score }; }
+        else drop.push(i + 2);
+      });
+      drop.sort(function (a, b) { return b - a; }).forEach(function (r) { tab.deleteRow(r); });
+      rows.forEach(function (r) {
+        var name = String(r[C.name - 1]).trim(), code = r[C.code - 1];
+        if (!name || !code || !yes(r[f[1] - 1])) return;
+        var at = fnRowOf(tab, code);
+        if (at) { if (String(tab.getRange(at, F.name).getValue()) !== name) tab.getRange(at, F.name).setValue(name); }
+        else tab.appendRow([name, code, 0, 0, 0, '', '', '', '', '', '', '']);
+      });
     });
-  });
+  } finally { if (lock) lock.releaseLock(); }
 }
 // ticking Barne or Mehndi adds the guest to that tab straight away
 function onEdit(e) {
   try {
     var r = e && e.range; if (!r || r.getSheet().getName() !== 'Guests') return;
-    if (r.getColumn() <= C.minv && r.getLastColumn() >= C.zinv) { if (r.getRow() > 1) { makeLinksQuiet(); syncFns(); } }
+    if (r.getColumn() <= C.name && r.getLastColumn() >= C.zinv && r.getRow() > 1) { makeLinksQuiet(); syncFns(); }
   } catch (err) {}
 }
 function makeLinksQuiet() { var sh = guests(), last = sh.getLastRow(); if (last < 2) return; var rows = sh.getRange(2, C.name, last - 1, C.code - C.name + 1).getValues(); if (rows.some(function (r) { return String(r[0]).trim() && !r[C.code - C.name]; })) makeLinks(); }
@@ -408,7 +424,7 @@ function doGet(e) {
     return reply(out);
   }
   if (p.action === 'send') return p.k && p.k === sendKey() ? sendPage(p.k) : ContentService.createTextOutput('Not allowed');
-  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  var lock = LockService.getScriptLock(); lock.waitLock(10000); HOLDING = true;
   try {
     summary();
     if (p.action === 'rsvp_open' && (p.fn === 'barne' || p.fn === 'mehndi')) {   // only for guests ticked for that function
