@@ -31,7 +31,7 @@
   }
 
   function showBarne() {
-    fillDetails(); setupRsvp(); setupNote(); butterflies();
+    fillDetails(); setupRsvp(); setupNote(); setupWa(); butterflies();
     var bt = document.querySelector('#bP .btext');
     if (bt && window.Typer) Typer.prep(bt);
     // the door with the blue bow covers the card until the guest taps it
@@ -114,6 +114,18 @@
   }
 
   function opts(id, max) { var el = $(id); el.innerHTML = ''; for (var i = 0; i <= max; i++) { var o = document.createElement('option'); o.value = i; o.textContent = i; el.appendChild(o); } el.value = max; el.closest('label').style.display = max > 0 ? '' : 'none'; }
+  /* WhatsApp us: the guest chooses which number to message (the same two numbers as the Zafaf card) */
+  function setupWa() {
+    var btn = $('bWa'); if (!btn) return;
+    var NUM = [['Abdulqadir', '254726308830'], ['Ramla', '255754458953']], text = 'Hi\nI have a question about the Barne.';
+    btn.addEventListener('click', function () {
+      var box = $('cpList'), pick = $('cpick');
+      if (!box || !pick) { window.open('https://wa.me/' + NUM[0][1] + '?text=' + encodeURIComponent(text), '_blank'); return; }
+      box.innerHTML = '';
+      NUM.forEach(function (n) { var a = document.createElement('a'); a.className = 'c'; a.href = 'https://wa.me/' + n[1] + '?text=' + encodeURIComponent(text); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = n[0]; a.style.cssText = 'display:block;text-decoration:none'; a.addEventListener('click', function () { pick.classList.remove('open'); }); box.appendChild(a); });
+      pick.classList.add('open');
+    });
+  }
   function setupNote() {
     var f = $('brNote'); if (!f) return;
     f.addEventListener('submit', function (e) {
@@ -128,7 +140,8 @@
     $('brName').value = guestName; $('brName').readOnly = !!guestName;
     opts('brG', B.gents); opts('brL', B.ladies); opts('brC', B.children);
     var c = []; if (B.gents) c.push(B.gents + (B.gents == 1 ? ' Gent' : ' Gents')); if (B.ladies) c.push(B.ladies + (B.ladies == 1 ? ' Lady' : ' Ladies')); if (B.children) c.push(B.children + (B.children == 1 ? ' Child' : ' Children'));
-    $('brInv').textContent = 'Dear ' + (guestName || 'Guest') + (c.length ? ', your Barne invitation is for ' + c.join(', ') + '.' : '.');
+    $('brInv').style.display = 'none';   /* the invitation line sits under the form, like the Zafaf card */
+    $('brMsg').textContent = 'Dear ' + (guestName || 'Guest') + (c.length ? ', your Barne invitation is for ' + c.join(', ') + '.' : '.');
     var A = { 'Joyfully accepts': 'yes', 'Maybe': 'maybe', 'Regretfully declines': 'no' }; if (A[B.answer]) { $('brAttend').value = A[B.answer]; $('brMsg').textContent = 'Your Barne RSVP is saved. You can change it and send again.'; }
     $('brAttend').addEventListener('change', function () { var no = this.value === 'no'; ['brG', 'brL', 'brC'].forEach(function (id) { $(id).disabled = no; }); });
     $('brForm').addEventListener('submit', function (e) {
