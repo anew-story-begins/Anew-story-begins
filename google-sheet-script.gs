@@ -11,7 +11,9 @@
  */
 var SITE = 'https://anew-story-begins.github.io/Anew-story-begins/';
 // Wedding WhatsApp group (guests who turn on Updates & Reminders are invited to join it)
-var GROUP = 'https://chat.whatsapp.com/Bxaf5dKSHY02HZL1HQibKn';
+var GROUP_DEFAULT = 'https://chat.whatsapp.com/Bxaf5dKSHY02HZL1HQibKn';
+var GROUP = GROUP_DEFAULT;   // replaced by the Zafaf row's WhatsApp group link in the Functions tab when it is filled in
+function groupLink() { try { var z = fnDetails('zafaf'); if (z && z.group) GROUP = z.group; } catch (e) {} return GROUP; }
 var HEAD = ['Zafaf', 'Barne', 'Mehndi', 'Name', 'WhatsApp', 'Ladies', 'Gents', 'Children', 'Code', 'Invite link', 'Send invite', 'Answer', 'Answered on', 'Note', 'Coming: Ladies', 'Coming: Gents', 'Coming: Children', 'Coming: Total', 'Send reminder', 'Invite sent?', 'Reminder sent?', 'Wants updates', 'Wants reminder', 'Send update'];
 var C = { zinv: 1, binv: 2, minv: 3, name: 4, phone: 5, ladies: 6, gents: 7, children: 8, code: 9, link: 10, send: 11, answer: 12, at: 13, note: 14, cl: 15, cg: 16, cc: 17, ct: 18, rem: 19, isent: 20, rsent: 21, wup: 22, wrem: 23, upd: 24 };
 // Barne and Mehndi each have their own tab with their own numbers and answers
@@ -34,22 +36,28 @@ function onOpen() {
 }
 
 // "Functions" tab: one row per function (date, time, venue). Barne and Mehndi details are only ever sent to guests ticked for that function.
+var FN_COLS = ['Function', 'Date (day/month/year)', 'Time (12-hour, e.g. 7:30 PM)', 'Venue', 'Address', 'Map link', 'WhatsApp group link'];
 function functionsTab() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Functions');
   if (!sh) {
     sh = ss.insertSheet('Functions');
-    sh.getRange(1, 1, 3, 6).setValues([['Function', 'Date (YYYY-MM-DD)', 'Time (HH:MM, 24h)', 'Venue', 'Address', 'Map link'],
-      ['Zafaf', '', '', '', '', ''], ['Barne', '', '', '', '', '']]);
-    sh.getRange(1, 1, 1, 6).setFontWeight('bold').setBackground('#f4e7cd'); sh.setFrozenRows(1);
-    sh.getRange('B:C').setNumberFormat('@'); sh.setColumnWidth(4, 220); sh.setColumnWidth(5, 280); sh.setColumnWidth(6, 260);
+    sh.getRange(1, 1, 4, 7).setValues([FN_COLS, ['Zafaf', '', '', '', '', '', ''], ['Barne', '', '', '', '', '', ''], ['Mehndi', '', '', '', '', '', '']]);
+    sh.setFrozenRows(1); sh.setColumnWidth(4, 220); sh.setColumnWidth(5, 280); sh.setColumnWidth(6, 260); sh.setColumnWidth(7, 300);
   }
   var names = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 1).getValues().map(function (r) { return String(r[0]).trim().toLowerCase(); });
-  if (names.indexOf('mehndi') < 0) sh.appendRow(['Mehndi', '', '', '', '', '']);
+  if (names.indexOf('mehndi') < 0) sh.appendRow(['Mehndi', '', '', '', '', '', '']);
+  if (String(sh.getRange(1, 7).getValue()) !== FN_COLS[6] || String(sh.getRange(1, 2).getValue()) !== FN_COLS[1]) {
+    sh.getRange(1, 1, 1, 7).setValues([FN_COLS]);
+    sh.getRange(2, 2, 50, 1).setNumberFormat('dd/mm/yyyy');   // dates shown as day/month/year
+    sh.getRange(2, 3, 50, 1).setNumberFormat('h:mm am/pm');   // times shown in 12-hour
+    sh.setColumnWidth(2, 170); sh.setColumnWidth(3, 190); sh.setColumnWidth(7, 300);
+  }
+  sh.getRange(1, 1, 1, 7).setFontWeight('bold').setBackground('#f4e7cd');
   return sh;
 }
 function fnDetails(name) {
   var sh = functionsTab(), last = sh.getLastRow(); if (last < 2) return null;
-  var raw = sh.getRange(2, 1, last - 1, 6).getValues(), shown = sh.getRange(2, 1, last - 1, 6).getDisplayValues(), tz = 'Africa/Nairobi';
+  var raw = sh.getRange(2, 1, last - 1, 7).getValues(), shown = sh.getRange(2, 1, last - 1, 7).getDisplayValues(), tz = 'Africa/Nairobi';
   /* dates and times are understood however the sheet stores them (a real date, 2026-12-20, 20/12/2026, 7:30 PM, 19:30...) */
   function dateOf(v, d) {
     if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
@@ -65,7 +73,7 @@ function fnDetails(name) {
     return h > 23 ? '' : ('0' + h).slice(-2) + ':' + mi;
   }
   for (var i = 0; i < raw.length; i++) if (String(raw[i][0]).trim().toLowerCase() === name)
-    return { date: dateOf(raw[i][1], shown[i][1]), time: timeOf(raw[i][2], shown[i][2]), venue: clean(shown[i][3], 120), address: clean(shown[i][4], 200), map: /^https:\/\//.test(shown[i][5]) ? String(shown[i][5]).slice(0, 500) : '' };
+    return { date: dateOf(raw[i][1], shown[i][1]), time: timeOf(raw[i][2], shown[i][2]), venue: clean(shown[i][3], 120), address: clean(shown[i][4], 200), map: /^https:\/\//.test(shown[i][5]) ? String(shown[i][5]).slice(0, 500) : '', group: /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}/.test(String(shown[i][6]).trim()) ? String(shown[i][6]).trim().slice(0, 120) : '' };
   return null;
 }
 function yes(v) { return v === true || /^(y|yes|true|1|✓|✔)$/i.test(String(v).trim()); }
@@ -353,11 +361,12 @@ function showSendLink() {
   sh.getRange('A28').setValue('Phone sending page (private, do not share):').setFontWeight('bold');
   sh.getRange('A29').setValue(u || 'Deploy the web app first (Deploy > Manage deployments).');
   sh.getRange('A31').setValue('Wedding WhatsApp group (send reminders and updates here):').setFontWeight('bold');
-  sh.getRange('A32').setFormula('=HYPERLINK("' + GROUP + '","Open the wedding group ➜")');
+  sh.getRange('A32').setFormula('=HYPERLINK("' + groupLink() + '","Open the wedding group ➜")');
   SpreadsheetApp.getActive().toast('Your private sending page link is on the Summary tab (cell A29).', 'Wedding', 8);
 }
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function sendPage(k) {
+  groupLink();
   var sh = guests(), last = sh.getLastRow(), inv = [], rem = [];
   if (last >= 2) sh.getRange(2, 1, last - 1, HEAD.length).getValues().forEach(function (r, i) {
     var row = i + 2, name = String(r[C.name - 1]).trim(), phone = String(r[C.phone - 1]).replace(/\D/g, '');
@@ -434,7 +443,7 @@ function doGet(e) {
       var t = at ? tab.getRange(at, 1, 1, FN_HEAD.length).getValues()[0] : [];
       var d = fnDetails(f[0]) || {};
       out[f[0]] = { ladies: +t[F.l - 1] || 0, gents: +t[F.g - 1] || 0, children: +t[F.c - 1] || 0, answer: String(t[F.ans - 1] || ''),
-        date: d.date || '', time: d.time || '', venue: d.venue || '', address: d.address || '', map: d.map || '' };
+        date: d.date || '', time: d.time || '', venue: d.venue || '', address: d.address || '', map: d.map || '', group: d.group || '' };
     });
     return reply(out);
   }
