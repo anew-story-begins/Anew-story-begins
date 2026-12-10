@@ -4,7 +4,7 @@
 (function () {
   var SHEET = 'https://script.google.com/macros/s/AKfycbxPED67GBv_M6G4ln8av3FnzMyNxnMvo0bXgD4dgfc3ekyBYbGHPO9GLaqK2SBj7U27/exec';
   function $(id) { return document.getElementById(id); }
-  var ORDER = ['m', 'b', 'z'], PAGES = { m: ['mP', 'mD', 'mR'], b: ['bP', 'bD', 'bR'], z: ['p2', 'pMsg', 'p3', 'p4', 'p5'] };
+  var ORDER = ['m', 'b', 'z'], PAGES = { m: ['mP', 'mR', 'mD'], b: ['bP', 'bR', 'bD'], z: ['p2', 'pMsg', 'p4', 'p3'] };
   var inv = { m: false, b: false, z: false }, opened = { m: false, b: false, z: false }, known = false;
   function sec(id) { var e = $(id); return e && e.closest('.scr'); }
 

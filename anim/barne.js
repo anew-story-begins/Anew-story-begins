@@ -120,12 +120,27 @@
     var link = B && /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}/.test(B.group || '') ? B.group : '';
     if (!link) { btn.style.display = 'none'; return; }
     btn.style.display = '';
-    btn.addEventListener('click', function () { window.open(link, '_blank', 'noopener'); });
+    var note = document.createElement('p'); note.className = 'bmsg bwaMsg'; note.setAttribute('role', 'status'); btn.parentNode.parentNode.insertBefore(note, btn.parentNode.nextSibling);
+    function mark() { btn.classList.toggle('lockd', !accepted()); if (accepted()) note.textContent = ''; }
+    mark(); window.addEventListener('barneanswer', mark);
+    /* only guests who joyfully accepted this card can join its group */
+    btn.addEventListener('click', function () {
+      if (accepted()) { window.open(link, '_blank', 'noopener'); return; }
+      var a = String(B.answer || '');
+      note.textContent = a ? 'This group is only for guests who have accepted. If your plans change, update your RSVP to “Joyfully accepts”.' : 'Please RSVP first. Once you accept, you can join the group.';
+    });
+  }
+  function accepted() { return /accept/i.test(String(B && B.answer || '')); }
+  function saveAnswer(att) {
+    B.answer = { yes: 'Joyfully accepts', maybe: 'Maybe', no: 'Regretfully declines' }[att] || '';
+    try { var c = JSON.parse(sessionStorage.getItem('gd:' + code) || 'null'); if (c && c.barne) { c.barne.answer = B.answer; sessionStorage.setItem('gd:' + code, JSON.stringify(c)); } } catch (e) {}
+    window.dispatchEvent(new Event('barneanswer'));
   }
   function setupNote() {
     var f = $('brNote'); if (!f) return;
+    var nmsg = document.createElement('p'); nmsg.className = 'bmsg bwaMsg'; nmsg.setAttribute('role', 'status'); f.parentNode.insertBefore(nmsg, f.nextSibling);
     f.addEventListener('submit', function (e) {
-      e.preventDefault(); var inp = $('brNoteIn'), t = inp.value.trim(), msg = $('brMsg'), b = f.querySelector('button'); if (!t) { inp.focus(); return; }
+      e.preventDefault(); var inp = $('brNoteIn'), t = inp.value.trim(), msg = nmsg, b = f.querySelector('button'); if (!t) { inp.focus(); return; }
       b.disabled = true;
       fetch(SHEET + '?g=' + code + '&action=note_open&fn=barne&name=' + encodeURIComponent(guestName) + '&text=' + encodeURIComponent(t.slice(0, 500)), { mode: 'no-cors' })
         .then(function () { b.disabled = false; inp.value = ''; msg.textContent = 'Thank you' + (guestName ? ', ' + guestName : '') + '! Your note has been sent to the newlyweds.'; },
@@ -149,7 +164,7 @@
       btn.disabled = true; msg.textContent = 'Sending…';
       var q = 'g=' + code + '&action=rsvp_open&fn=barne&answer=' + att + '&gents=' + g + '&ladies=' + l + '&children=' + ch + '&name=' + encodeURIComponent(guestName);
       fetch(SHEET + '?' + q, { mode: 'no-cors' }).then(function () {
-        btn.disabled = false;
+        btn.disabled = false; saveAnswer(att);
         msg.textContent = { yes: 'Thank you! We can’t wait to celebrate the Barne with you.', maybe: 'Thank you. We hope you can make it to the Barne!', no: 'Thank you for letting us know. You will be missed!' }[att];
       }, function () { btn.disabled = false; msg.textContent = 'Could not send. Please check your internet and try again.'; });
     });
